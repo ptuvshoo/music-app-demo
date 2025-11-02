@@ -5,6 +5,7 @@ import { BsMoonStarsFill } from "react-icons/bs";
 import { AiOutlineMenu } from "react-icons/ai";
 import { FiSun } from "react-icons/fi";
 import { FiSearch } from "react-icons/fi";
+import { FiList } from "react-icons/fi";
 import throttle from "lodash.throttle";
 import { Button } from "react-aria-components";
 
@@ -13,6 +14,7 @@ import HeaderNavItem from "./HeaderNavItem";
 
 import { useGlobalContext } from "@/context/globalContext";
 import { useTheme } from "@/context/themeContext";
+import { useAudioPlayerContext } from "@/context/audioPlayerContext";
 import { maxWidth } from "@/styles";
 import { navLinks } from "@/constants";
 import { THROTTLE_DELAY } from "@/utils/config";
@@ -24,7 +26,10 @@ interface HeaderProps {
 
 const Header = ({ onOpenSearch }: HeaderProps) => {
   const { openMenu, theme, showThemeOptions } = useTheme();
-  const { setShowSidebar } = useGlobalContext();
+  const { setShowSidebar, showQueue, setShowQueue } = useGlobalContext();
+  // Always call hooks unconditionally - Header is inside AudioPlayerProvider
+  const audioPlayer = useAudioPlayerContext();
+  const queueLength = audioPlayer.queue?.length || 0;
 
   const [isActive, setIsActive] = useState<boolean>(false);
   const [isNotFoundPage, setIsNotFoundPage] = useState<boolean>(false);
@@ -97,6 +102,40 @@ const Header = ({ onOpenSearch }: HeaderProps) => {
               );
             })}
           </ul>
+
+          {/* Queue Button */}
+          <Button
+            onPress={() => setShowQueue(!showQueue)}
+            className={cn(
+              "relative flex items-center justify-center px-3 py-1.5 rounded-full transition-all duration-200 hover:scale-105 border border-gray-300 dark:border-gray-600",
+              isNotFoundPage || isActive
+                ? queueLength > 0
+                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 border-blue-300 dark:border-blue-700"
+                  : "bg-white/80 dark:bg-gray-800/80 text-gray-700 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-800"
+                : "bg-white/10 backdrop-blur-sm text-gray-300 hover:bg-white/20"
+            )}
+          >
+            <FiList className="w-4 h-4 mr-2" />
+            <span className="text-sm font-medium">Queue</span>
+            {queueLength > 0 && (
+              <span className={cn(
+                "ml-2 px-1.5 py-0.5 text-xs font-bold rounded-full",
+                isNotFoundPage || isActive
+                  ? "bg-blue-600 text-white"
+                  : "bg-white/20 text-white"
+              )}>
+                {queueLength > 9 ? '9+' : queueLength}
+              </span>
+            )}
+            <kbd className={cn(
+              "ml-2 px-1.5 py-0.5 text-xs font-mono rounded border text-[10px]",
+              isNotFoundPage || isActive
+                ? "bg-gray-100 dark:bg-gray-700 border-gray-200 dark:border-gray-600"
+                : "bg-white/10 border-white/20 text-gray-300"
+            )}>
+              ⌘Q
+            </kbd>
+          </Button>
 
           {/* Search Button */}
           <Button

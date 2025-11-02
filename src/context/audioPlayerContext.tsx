@@ -10,6 +10,7 @@ interface AudioPlayerContextType {
   isShuffled: boolean;
   repeatMode: 'off' | 'one' | 'all';
   isMinimized: boolean;
+  queue: ITrack[];
   playTrack: (track: ITrack) => void;
   togglePlay: () => void;
   skipNext: () => void;
@@ -21,6 +22,11 @@ interface AudioPlayerContextType {
   toggleFavorite: () => void;
   toggleMinimize: () => void;
   closePlayer: () => void;
+  // Queue management
+  addToQueue: (track: ITrack, position?: number) => void;
+  removeFromQueue: (trackId: string) => void;
+  reorderQueue: (fromIndex: number, toIndex: number) => void;
+  clearQueue: () => void;
 }
 
 const AudioPlayerContext = createContext<AudioPlayerContextType | undefined>(undefined);

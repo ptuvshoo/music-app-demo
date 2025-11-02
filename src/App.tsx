@@ -11,6 +11,10 @@ import {
   DemoModeBadge,
 } from "@/common";
 import { CommandPalette } from "@/components/ui/CommandPalette";
+import { QueueSidebar } from "@/components/ui/QueueSidebar";
+import { MiniPlayer } from "@/components/ui/MiniPlayer";
+import { AudioPlayerProvider, useAudioPlayerContext } from "@/context/audioPlayerContext";
+import { useGlobalContext } from "@/context/globalContext";
 
 import "react-loading-skeleton/dist/skeleton.css";
 import "swiper/css";
@@ -18,8 +22,10 @@ import "swiper/css";
 const Home = lazy(() => import("./pages/Home"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
-const App = () => {
+const AppContent = () => {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const { showQueue, setShowQueue } = useGlobalContext();
+  const audioPlayer = useAudioPlayerContext();
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -29,11 +35,16 @@ const App = () => {
         e.preventDefault();
         setIsCommandPaletteOpen(true);
       }
+      // Cmd+Q or Ctrl+Q to toggle queue
+      if ((e.metaKey || e.ctrlKey) && e.key === 'q') {
+        e.preventDefault();
+        setShowQueue(!showQueue);
+      }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [showQueue, setShowQueue]);
 
   return (
     <>
@@ -62,8 +73,43 @@ const App = () => {
         }}
       />
 
+      {/* Queue Sidebar */}
+      <QueueSidebar
+        isOpen={showQueue}
+        onClose={() => setShowQueue(false)}
+      />
+
+      {/* Mini Player */}
+      <MiniPlayer
+        currentTrack={audioPlayer.currentTrack}
+        isPlaying={audioPlayer.isPlaying}
+        progress={audioPlayer.progress}
+        volume={audioPlayer.volume}
+        isShuffled={audioPlayer.isShuffled}
+        repeatMode={audioPlayer.repeatMode}
+        isMinimized={audioPlayer.isMinimized}
+        onTogglePlay={audioPlayer.togglePlay}
+        onSkipPrevious={audioPlayer.skipPrevious}
+        onSkipNext={audioPlayer.skipNext}
+        onSeek={audioPlayer.seek}
+        onVolumeChange={audioPlayer.setVolume}
+        onToggleShuffle={audioPlayer.toggleShuffle}
+        onToggleRepeat={audioPlayer.toggleRepeat}
+        onToggleFavorite={audioPlayer.toggleFavorite}
+        onToggleMinimize={audioPlayer.toggleMinimize}
+        onClose={audioPlayer.closePlayer}
+      />
+
       <Footer />
     </>
+  );
+};
+
+const App = () => {
+  return (
+    <AudioPlayerProvider>
+      <AppContent />
+    </AudioPlayerProvider>
   );
 };
 

@@ -2,7 +2,9 @@ import React, { useContext, useState } from "react";
 
 const context = React.createContext({
   showSidebar: false,
-  setShowSidebar: (_prevValue: boolean) => { }
+  setShowSidebar: (_prevValue: boolean) => { },
+  showQueue: false,
+  setShowQueue: (_prevValue: boolean) => { }
 });
 
 interface Props {
@@ -11,12 +13,15 @@ interface Props {
 
 const GlobalContextProvider = ({ children }: Props) => {
   const [showSidebar, setShowSidebar] = useState(false);
+  const [showQueue, setShowQueue] = useState(false);
 
   return (
     <context.Provider
       value={{
         showSidebar,
-        setShowSidebar
+        setShowSidebar,
+        showQueue,
+        setShowQueue
       }}
     >
       {children}

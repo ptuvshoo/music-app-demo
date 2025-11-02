@@ -3,14 +3,17 @@ import { Card, CardContent } from './card';
 import {
   FaClock
 } from 'react-icons/fa';
+import { FiList, FiPlay } from 'react-icons/fi';
 import { ITrack } from '@/types';
 import { getImageUrl, cn } from '@/utils';
+import { Button } from './button';
 
 interface TrackCardProps {
   track: ITrack;
   category: string;
   isPlaying?: boolean;
-  onPlay?: (track: ITrack) => void;
+  onPlay?: (track: ITrack, e?: React.MouseEvent) => void;
+  onAddToQueue?: (track: ITrack) => void;
   variant?: 'compact' | 'detailed' | 'featured';
   className?: string;
 }
@@ -20,6 +23,7 @@ export const TrackCard: React.FC<TrackCardProps> = ({
   category: _category,
   isPlaying: _isPlayingProp,
   onPlay: _onPlayProp,
+  onAddToQueue,
   variant = 'detailed',
   className
 }) => {
@@ -54,6 +58,12 @@ export const TrackCard: React.FC<TrackCardProps> = ({
       )}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onClick={(e) => {
+        // Only play on card click if not clicking a button
+        if ((e.target as HTMLElement).closest('button') === null) {
+          onPlay?.(track, e);
+        }
+      }}
     >
       {/* Main Content */}
       <div className="block relative h-full">
@@ -86,6 +96,39 @@ export const TrackCard: React.FC<TrackCardProps> = ({
             "absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent transition-opacity duration-300 rounded-lg",
             isHovered ? "opacity-100" : "opacity-0"
           )} />
+
+          {/* Hover buttons overlay */}
+          {isHovered && (
+            <div className="absolute inset-0 flex items-center justify-center gap-3 transition-opacity duration-300 rounded-lg">
+              {/* Play button */}
+              <Button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPlay?.(track, e);
+                }}
+                size="icon"
+                className="w-12 h-12 bg-white/90 hover:bg-white text-gray-900 rounded-full shadow-lg transition-all duration-200 hover:scale-110 z-10"
+                title="Play track"
+              >
+                <FiPlay className="w-5 h-5 ml-0.5" />
+              </Button>
+
+              {/* Add to Queue button */}
+              {onAddToQueue && (
+                <Button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onAddToQueue(track);
+                  }}
+                  size="icon"
+                  className="w-12 h-12 bg-blue-600/90 hover:bg-blue-600 text-white rounded-full shadow-lg transition-all duration-200 hover:scale-110 z-10"
+                  title="Add to queue"
+                >
+                  <FiList className="w-5 h-5" />
+                </Button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Track information */}

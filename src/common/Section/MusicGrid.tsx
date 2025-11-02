@@ -1,6 +1,7 @@
 import { FC, useState } from "react";
 import { TrackCard } from "@/components/ui/TrackCard";
 import { ITrack } from "@/types";
+import { useAudioPlayerContext } from "@/context/audioPlayerContext";
 
 interface MusicGridProps {
   tracks: ITrack[];
@@ -22,10 +23,17 @@ const MusicGrid: FC<MusicGridProps> = ({
   hasMoreContent = false
 }) => {
   const [visibleCount, setVisibleCount] = useState(initialDisplayCount);
+  // Always call hooks unconditionally - React Hooks rule
+  const audioPlayer = useAudioPlayerContext();
 
-  const handlePlay = (track: ITrack) => {
-    console.log('🎵 Track clicked (audio player removed):', track.name || track.title);
-    // Audio player functionality removed - this is now just a visual music browser
+  const handlePlay = (track: ITrack, e?: React.MouseEvent) => {
+    if (!audioPlayer) return;
+    audioPlayer.playTrack(track);
+  };
+
+  const handleAddToQueue = (track: ITrack) => {
+    if (!audioPlayer) return;
+    audioPlayer.addToQueue(track);
   };
 
   const handleLoadMoreClick = () => {
@@ -49,12 +57,16 @@ const MusicGrid: FC<MusicGridProps> = ({
       {/* Grid container */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 mb-6">
         {displayedTracks.map((track) => (
-          <div key={track.id} className="flex flex-col">
+          <div 
+            key={track.id} 
+            className="flex flex-col"
+          >
             <TrackCard
               track={track}
               category={category}
-              isPlaying={false}
-              onPlay={handlePlay}
+              isPlaying={audioPlayer?.currentTrack?.id === track.id && audioPlayer?.isPlaying}
+              onPlay={(track, e) => handlePlay(track, e)}
+              onAddToQueue={handleAddToQueue}
               variant="detailed"
             />
           </div>

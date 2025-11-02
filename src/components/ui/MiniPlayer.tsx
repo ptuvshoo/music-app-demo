@@ -12,10 +12,13 @@ import {
   FiHeart,
   FiMoreHorizontal,
   FiMinimize2,
-  FiMaximize2
+  FiMaximize2,
+  FiList
 } from 'react-icons/fi';
 import { ITrack } from '@/types';
 import { getImageUrl, cn } from '@/utils';
+import { useGlobalContext } from '@/context/globalContext';
+import { useAudioPlayerContext } from '@/context/audioPlayerContext';
 
 interface MiniPlayerProps {
   currentTrack?: ITrack | null;
@@ -62,6 +65,10 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
   const [localProgress, setLocalProgress] = useState(progress);
   const [showVolumeSlider, setShowVolumeSlider] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
+  const { setShowQueue } = useGlobalContext();
+  // Always call hooks unconditionally - React Hooks rule
+  const audioContext = useAudioPlayerContext();
+  const queue = audioContext.queue || [];
 
   const progressRef = useRef<HTMLDivElement>(null);
 
@@ -321,6 +328,27 @@ export const MiniPlayer: React.FC<MiniPlayerProps> = ({
               </div>
             )}
           </div>
+
+          {/* Queue button */}
+          <Button
+            onClick={() => setShowQueue(true)}
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "flex items-center justify-center w-8 h-8 transition-colors duration-200 relative",
+              queue.length > 0
+                ? "text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                : "text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+            )}
+            title="Open queue"
+          >
+            <FiList className="w-4 h-4" />
+            {queue.length > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 bg-blue-600 text-white text-xs rounded-full flex items-center justify-center font-bold">
+                {queue.length > 9 ? '9+' : queue.length}
+              </span>
+            )}
+          </Button>
 
           {/* More options */}
           <Button

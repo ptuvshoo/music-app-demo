@@ -10,6 +10,7 @@ interface AudioPlayerState {
   isShuffled: boolean;
   repeatMode: 'off' | 'one' | 'all';
   isMinimized: boolean;
+  queue: ITrack[];
 }
 
 export const useAudioPlayer = () => {
@@ -21,11 +22,13 @@ export const useAudioPlayer = () => {
     isShuffled: false,
     repeatMode: 'off',
     isMinimized: false,
+    queue: [],
   });
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const progressInterval = useRef<NodeJS.Timeout | null>(null);
   const simulationInterval = useRef<NodeJS.Timeout | null>(null);
+  const playTrackRef = useRef<((track: ITrack) => Promise<void>) | null>(null);
 
   // Initialize audio element
   useEffect(() => {
@@ -34,7 +37,38 @@ export const useAudioPlayer = () => {
     const audio = audioRef.current;
     
     const handleEnded = () => {
-      setState(prev => ({ ...prev, isPlaying: false, progress: 0 }));
+      setState(prev => {
+        // Auto-advance to next track in queue if available
+        if (prev.repeatMode === 'one') {
+          // Repeat current track
+          if (audioRef.current && prev.currentTrack?.preview_url) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().catch(console.error);
+            return { ...prev, progress: 0 };
+          }
+          return { ...prev, isPlaying: false, progress: 0 };
+        } else if (prev.repeatMode === 'all' && prev.queue.length === 0 && prev.currentTrack) {
+          // Repeat all - add current track back to queue
+          if (audioRef.current && prev.currentTrack.preview_url) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().catch(console.error);
+            return { ...prev, progress: 0 };
+          }
+          return { ...prev, isPlaying: false, progress: 0 };
+        } else if (prev.queue.length > 0) {
+          // Play next track from queue
+          const nextTrack = prev.queue[0];
+          const newQueue = prev.queue.slice(1);
+          // Remove from queue and play using ref
+          if (playTrackRef.current) {
+            setTimeout(() => {
+              playTrackRef.current?.(nextTrack);
+            }, 100);
+          }
+          return { ...prev, queue: newQueue, isPlaying: false, progress: 0 };
+        }
+        return { ...prev, isPlaying: false, progress: 0 };
+      });
     };
     
     const handleLoadStart = () => {
@@ -102,6 +136,11 @@ export const useAudioPlayer = () => {
   }, [state.isPlaying]);
 
   const playTrack = useCallback(async (track: ITrack) => {
+    // Remove track from queue if it's in there
+    setState(prev => ({
+      ...prev,
+      queue: prev.queue.filter(t => t.id !== track.id)
+    }));
     console.log('🎵 Playing track:', track.title || track.name);
 
     // Clear any existing simulation interval
@@ -254,11 +293,20 @@ export const useAudioPlayer = () => {
             clearInterval(simulationInterval.current);
             simulationInterval.current = null;
           }
-          setState(prev => ({ ...prev, isPlaying: false, progress: 0 }));
+          // Trigger ended handler for queue auto-advance
+          const audio = audioRef.current;
+          if (audio) {
+            audio.dispatchEvent(new Event('ended'));
+          }
         }
       }, 250); // Optimized to match real audio progress updates
     }
   }, [state.currentTrack?.id, state.volume, state.currentTrack?.preview_url, state.isPlaying]); // Added missing dependencies
+
+  // Store playTrack in ref for handleEnded callback
+  useEffect(() => {
+    playTrackRef.current = playTrack;
+  }, [playTrack]);
 
   const togglePlay = useCallback(() => {
     if (!state.currentTrack) return;
@@ -301,9 +349,18 @@ export const useAudioPlayer = () => {
   }, [state.isPlaying, state.currentTrack, state.progress]);
 
   const skipNext = useCallback(() => {
-    console.log('Skip next - not implemented yet');
-    // TODO: Implement next track logic
-  }, []);
+    if (state.queue.length > 0) {
+      const nextTrack = state.queue[0];
+      setState(prev => ({
+        ...prev,
+        queue: prev.queue.slice(1)
+      }));
+      playTrack(nextTrack);
+    } else if (state.repeatMode === 'all' && state.currentTrack) {
+      // If repeat all and no queue, replay current track
+      playTrack(state.currentTrack);
+    }
+  }, [state.queue, state.repeatMode, state.currentTrack, playTrack]);
 
   const skipPrevious = useCallback(() => {
     console.log('Skip previous - not implemented yet');
@@ -362,7 +419,48 @@ export const useAudioPlayer = () => {
       isShuffled: false,
       repeatMode: 'off',
       isMinimized: false,
+      queue: [],
     });
+  }, []);
+
+  // Queue management functions
+  const addToQueue = useCallback((track: ITrack, position?: number) => {
+    setState(prev => {
+      // Don't add if already in queue or currently playing
+      if (prev.currentTrack?.id === track.id || prev.queue.some(t => t.id === track.id)) {
+        return prev;
+      }
+      const newQueue = [...prev.queue];
+      if (position !== undefined && position >= 0 && position < newQueue.length) {
+        newQueue.splice(position, 0, track);
+      } else {
+        newQueue.push(track);
+      }
+      return { ...prev, queue: newQueue };
+    });
+  }, []);
+
+  const removeFromQueue = useCallback((trackId: string) => {
+    setState(prev => ({
+      ...prev,
+      queue: prev.queue.filter(t => t.id !== trackId)
+    }));
+  }, []);
+
+  const reorderQueue = useCallback((fromIndex: number, toIndex: number) => {
+    setState(prev => {
+      const newQueue = [...prev.queue];
+      if (fromIndex >= 0 && fromIndex < newQueue.length && 
+          toIndex >= 0 && toIndex < newQueue.length) {
+        const [movedTrack] = newQueue.splice(fromIndex, 1);
+        newQueue.splice(toIndex, 0, movedTrack);
+      }
+      return { ...prev, queue: newQueue };
+    });
+  }, []);
+
+  const clearQueue = useCallback(() => {
+    setState(prev => ({ ...prev, queue: [] }));
   }, []);
 
   return {
@@ -374,6 +472,7 @@ export const useAudioPlayer = () => {
     isShuffled: state.isShuffled,
     repeatMode: state.repeatMode,
     isMinimized: state.isMinimized,
+    queue: state.queue,
     
     // Actions
     playTrack,
@@ -387,5 +486,11 @@ export const useAudioPlayer = () => {
     toggleFavorite,
     toggleMinimize,
     closePlayer,
+    
+    // Queue management
+    addToQueue,
+    removeFromQueue,
+    reorderQueue,
+    clearQueue,
   };
 };

@@ -3,6 +3,7 @@ import { Swiper, SwiperSlide } from "swiper/react";
 
 import { TrackCard } from "@/components/ui/TrackCard";
 import { ITrack } from "@/types";
+import { useAudioPlayerContext } from "@/context/audioPlayerContext";
 
 interface MusicSlidesProps {
   tracks: ITrack[];
@@ -11,9 +12,17 @@ interface MusicSlidesProps {
 }
 
 const MusicSlides: FC<MusicSlidesProps> = ({ tracks, category, useModernCards: _useModernCards = true }) => {
-  const handlePlay = (track: ITrack) => {
-    console.log('🎵 Track clicked (audio player removed):', track.name || track.title);
-    // Audio player functionality removed - this is now just a visual music browser
+  // Always call hooks unconditionally - React Hooks rule
+  const audioPlayer = useAudioPlayerContext();
+
+  const handlePlay = (track: ITrack, e?: React.MouseEvent) => {
+    if (!audioPlayer) return;
+    audioPlayer.playTrack(track);
+  };
+
+  const handleAddToQueue = (track: ITrack) => {
+    if (!audioPlayer) return;
+    audioPlayer.addToQueue(track);
   };
 
 
@@ -28,8 +37,9 @@ const MusicSlides: FC<MusicSlidesProps> = ({ tracks, category, useModernCards: _
             <TrackCard
               track={track}
               category={category}
-              isPlaying={false}
-              onPlay={handlePlay}
+              isPlaying={audioPlayer?.currentTrack?.id === track.id && audioPlayer?.isPlaying}
+              onPlay={(track, e) => handlePlay(track, e)}
+              onAddToQueue={handleAddToQueue}
               variant="detailed"
             />
           </SwiperSlide>
